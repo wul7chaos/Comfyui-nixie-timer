@@ -4,7 +4,7 @@ A Nixie-tube (辉光管) styled **world clock + inference timer** node for Comfy
 
 Drag the node into your workflow and it starts working immediately — no configuration needed.
 
-![style](docs/style.png)
+![style](docs/demo.png)
 
 ## Features
 
