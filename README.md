@@ -11,6 +11,7 @@ Drag the node into your workflow and it starts working immediately — no config
 - **Nixie-tube glow style** — classic orange vacuum-tube digits with electrode details, built in pure CSS
 - **World clock** — live date & time in `YYYY-MM-DD-HH:MM:SS` format
 - **Inference timer** — press **Queue / Queue Front** to start counting, stops automatically when the queue finishes (or on error)
+- **Multi-language** — labels follow ComfyUI's UI language automatically (zh / en / ja / ko / ru / de / fr / es / pt / it)
   - Time is **kept after completion** (not reset) until you Queue again
 - **Canvas-anchored** — the panel lives *inside* the node, moves/scales with the canvas like any normal node
 - **Auto scale** — drag the node's border to scale the whole panel proportionally (text + background together)

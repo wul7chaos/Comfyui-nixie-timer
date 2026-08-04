@@ -76,6 +76,7 @@ function stopTimer() {
 }
 
 function tick() {
+  applyLang(); // 跟随 ComfyUI 语言设置(变化时更新文案)
   const now = new Date();
   const p = (n) => String(n).padStart(2, "0");
   const clockText = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}-` +
@@ -91,15 +92,56 @@ function tick() {
   }
 }
 
+// ===== 多语言 =====
+const TRANSLATIONS = {
+  zh: { clock: "世界时钟", timer: "推理耗时" },
+  en: { clock: "World Clock", timer: "Inference Time" },
+  ja: { clock: "ワールドクロック", timer: "推論時間" },
+  ko: { clock: "월드 시계", timer: "추론 시간" },
+  ru: { clock: "Мировые часы", timer: "Время вывода" },
+  de: { clock: "Weltuhr", timer: "Inferenzzeit" },
+  fr: { clock: "Horloge", timer: "Temps d'inférence" },
+  es: { clock: "Reloj mundial", timer: "Tiempo de inferencia" },
+  pt: { clock: "Relógio mundial", timer: "Tempo de inferência" },
+  it: { clock: "Orologio", timer: "Tempo di inferenza" },
+};
+const FALLBACK = TRANSLATIONS.en;
+
+function getLocale() {
+  try {
+    const v = app?.ui?.settings?.getSettingValue?.("Comfy.Locale");
+    if (v) return String(v).split("-")[0].toLowerCase();
+  } catch {}
+  try {
+    const g = window?.comfyAPI?.app?.Ui?.global?.locale?.value;
+    if (g) return String(g).split("-")[0].toLowerCase();
+  } catch {}
+  return "en";
+}
+
+let lastLocale = null;
+function applyLang() {
+  const loc = getLocale();
+  if (loc === lastLocale) return;
+  lastLocale = loc;
+  const tr = TRANSLATIONS[loc] ?? FALLBACK;
+  for (const inst of instances) {
+    for (const el of inst.panelEl.querySelectorAll("[data-i18n]")) {
+      const k = el.dataset.i18n;
+      if (tr[k] !== undefined) el.textContent = tr[k];
+    }
+  }
+}
+
 // ===== 构建节点内嵌面板 =====
 function buildPanel() {
   const panel = document.createElement("div");
   panel.className = "nixie-node-body";
   panel.id = "nixie-timer";
   panel.innerHTML = `
-    <div class="nixie-label">World Clock</div>
+    <div class="nixie-label" data-i18n="clock"></div>
     <div class="nixie-row nixie-clock-row"></div>
-    <div class="nixie-label" style="margin-top:4px">推理耗时</div>
+    <div class="nixie-label" style="margin-top:4px" data-i18n="timer"></div>
     <div class="nixie-row"></div>`;
   return {
     panelEl: panel,
