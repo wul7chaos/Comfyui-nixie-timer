@@ -1,0 +1,195 @@
+import { app } from "../../scripts/app.js";
+import { api } from "../../scripts/api.js";
+
+// ===== 辉光管样式(节点内嵌版)=====
+const style = document.createElement("style");
+style.textContent = `
+.nixie-node-body{background:linear-gradient(180deg,rgba(26,20,14,.95),rgba(11,8,5,.95));border:2px solid #4a3520;border-radius:8px;padding:6px 8px 7px;box-shadow:inset 0 0 16px rgba(255,120,0,.08);box-sizing:border-box;pointer-events:auto;overflow:hidden}
+.nixie-row{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap}
+.nixie-clock-row{margin-bottom:5px}
+.nixie-label{color:#c98a4a;font-size:8px;letter-spacing:2px;text-align:center;margin:1px 0 4px;text-transform:uppercase;font-family:"Consolas","Courier New",monospace}
+.nixie-tube{position:relative;background:radial-gradient(circle at 50% 28%,#331407 0%,#170803 55%,#0a0402 100%);border-radius:4px;padding:2px 3px 3px;min-width:1.02em;text-align:center;color:#ff7a1a;font-weight:700;line-height:1;font-family:"Consolas","Courier New",monospace;text-shadow:0 0 5px #ff7a1a,0 0 11px #ff4d00,0 0 22px #e63a00;box-shadow:inset 0 0 8px rgba(255,110,0,.18)}
+.nixie-tube::before{content:"";position:absolute;left:12%;right:12%;top:0;height:2px;background:rgba(120,60,20,.5);border-radius:2px}
+.nixie-tube::after{content:"";position:absolute;left:18%;right:18%;bottom:-1px;height:2px;background:repeating-linear-gradient(90deg,rgba(140,80,30,.6) 0 2px,transparent 2px 4px)}
+.nixie-tube.clock{font-size:13px;padding:2px 3px 3px}
+.nixie-tube.timer{font-size:21px;min-width:1.1em;padding:3px 4px 4px}
+.nixie-sep{color:#ff7a1a;font-weight:700;font-family:"Consolas","Courier New",monospace;text-shadow:0 0 6px #ff7a1a,0 0 12px #ff4d00;padding:0 1px;animation:nixie-blink 1s steps(1) infinite}
+.nixie-sep.clock{font-size:13px}
+.nixie-sep.timer{font-size:17px}
+.nixie-sep.off{animation:none;opacity:.35}
+@keyframes nixie-blink{50%{opacity:.15}}
+#nixie-timer.paused .nixie-sep{animation:none;opacity:.35}
+#nixie-timer.paused .nixie-tube{opacity:.7}
+`;
+document.head.appendChild(style);
+
+// ===== 基准尺寸(节点宽 320 时 scale=1)=====
+const BASE_W = 320;
+const BASE_H = 104;
+const TITLE_H = 34;
+
+// ===== 辉光管渲染 =====
+function makeTubes(text, cls) {
+  const frag = document.createDocumentFragment();
+  for (const ch of text) {
+    if (ch === " ") { frag.appendChild(document.createTextNode(" ")); continue; }
+    if (ch === ":") {
+      const s = document.createElement("span");
+      s.className = "nixie-sep" + (cls ? " " + cls : "");
+      s.textContent = ":";
+      frag.appendChild(s);
+      continue;
+    }
+    if (ch === "-" || ch === ".") {
+      const s = document.createElement("span");
+      s.className = "nixie-sep off" + (cls ? " " + cls : "");
+      s.textContent = ch;
+      frag.appendChild(s);
+      continue;
+    }
+    const t = document.createElement("span");
+    t.className = "nixie-tube" + (cls ? " " + cls : "");
+    t.textContent = ch;
+    frag.appendChild(t);
+  }
+  return frag;
+}
+
+// ===== 全局计时状态 =====
+let running = false;
+let startTs = 0;
+let elapsed = 0; // 结束后保留的耗时
+const instances = new Set(); // { clockEl, timerEl, panelEl }
+
+function startTimer() {
+  running = true;
+  startTs = performance.now();
+  elapsed = 0; // 下次推理重新计时
+  for (const inst of instances) inst.panelEl.classList.remove("paused");
+}
+
+function stopTimer() {
+  if (!running) return;
+  running = false;
+  elapsed = performance.now() - startTs; // 保留本次耗时,不清零
+  for (const inst of instances) inst.panelEl.classList.add("paused");
+}
+
+function tick() {
+  const now = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  const clockText = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}-` +
+                    `${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`;
+  const total = Math.floor(running ? performance.now() - startTs : elapsed);
+  const s = Math.floor(total / 1000);
+  const timerText = (running || elapsed > 0 || startTs > 0)
+    ? `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`
+    : "00:00:00";
+  for (const inst of instances) {
+    inst.clockEl.replaceChildren(makeTubes(clockText, "clock"));
+    inst.timerEl.replaceChildren(makeTubes(timerText, "timer"));
+  }
+}
+
+// ===== 构建节点内嵌面板 =====
+function buildPanel() {
+  const panel = document.createElement("div");
+  panel.className = "nixie-node-body";
+  panel.id = "nixie-timer";
+  panel.innerHTML = `
+    <div class="nixie-label">World Clock</div>
+    <div class="nixie-row nixie-clock-row"></div>
+    <div class="nixie-label" style="margin-top:4px">推理耗时</div>
+    <div class="nixie-row"></div>`;
+  return {
+    panelEl: panel,
+    clockEl: panel.querySelector(".nixie-clock-row"),
+    timerEl: panel.querySelector(".nixie-row:last-child"),
+  };
+}
+
+// ===== 注册扩展 =====
+app.registerExtension({
+  name: "NixieTimerNode",
+  async setup() {
+    // 计时钩子:点击 Queue 开始,队列清空/出错停止
+    const origQueuePrompt = app.queuePrompt.bind(app);
+    app.queuePrompt = function (...args) {
+      startTimer();
+      return origQueuePrompt(...args);
+    };
+    api.addEventListener("status", ({ detail }) => {
+      if (running && detail?.exec_info?.queue_remaining === 0) stopTimer();
+    });
+    api.addEventListener("execution_error", () => stopTimer());
+
+    setInterval(tick, 100);
+    tick();
+  },
+  async beforeRegisterNodeDef(nodeType, nodeData) {
+    if (nodeData?.name !== "NixieTimer") return;
+
+    const onNodeCreated = nodeType.prototype.onNodeCreated;
+    nodeType.prototype.onNodeCreated = function (...args) {
+      const res = onNodeCreated?.apply(this, args);
+
+      const parts = buildPanel();
+      const widget = this.addDOMWidget("display", "html", parts.panelEl, {
+        hideOnZoom: false,
+        serialize: false,
+      });
+      widget.computeSize = () => [this.size?.[0] ?? BASE_W, BASE_H];
+      this.nixieInst = parts;
+      instances.add(parts);
+
+      // ---- 自动等比缩放:监听容器尺寸,transform scale 面板 ----
+      // 注意:宽度必须以节点自身 size[0] 为准(容器 clientWidth = 节点宽-边框,
+      // 若用容器宽会导致每轮-2px 的递减循环,节点越缩越小)
+      let applying = false;
+      const applyScale = () => {
+        if (applying) return;
+        applying = true;
+        requestAnimationFrame(() => {
+          try {
+            const w = Math.max(180, this.size[0] || BASE_W);   // 节点宽(用户拖拽目标)
+            const c = parts.panelEl.parentElement;
+            const cw = c && c.clientWidth > 0 ? c.clientWidth : w; // 实际可用宽(节点宽-边框)
+            const scale = cw / BASE_W;                            // 按可用宽缩放,渲染正好贴容器,不溢出
+            const h = Math.max(BASE_H, Math.round(BASE_H * scale));
+            parts.panelEl.style.transform = `scale(${scale})`;
+            parts.panelEl.style.transformOrigin = "top left";
+            parts.panelEl.style.width = BASE_W + "px";
+            parts.panelEl.style.height = BASE_H + "px";
+            widget.computeSize = () => [w, h];
+            if (this.size[0] !== w || this.size[1] !== TITLE_H + h) {
+              this.setSize([w, TITLE_H + h]);
+            }
+          } finally {
+            applying = false;
+          }
+        });
+      };
+
+      const ro = new ResizeObserver(applyScale);
+      const startObserve = () => {
+        const c = parts.panelEl.parentElement;
+        if (c) { ro.observe(c); applyScale(); }
+        else setTimeout(startObserve, 100);
+      };
+      setTimeout(startObserve, 50);
+
+      // 初始尺寸
+      this.size = [BASE_W, TITLE_H + BASE_H];
+      this.setSize(this.size);
+
+      // 节点删除时清理
+      const onRemoved = this.onRemoved;
+      this.onRemoved = function (...a) {
+        ro.disconnect();
+        instances.delete(parts);
+        return onRemoved?.apply(this, a);
+      };
+      return res;
+    };
+  },
+});
