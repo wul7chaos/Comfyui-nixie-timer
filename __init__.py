@@ -3,17 +3,23 @@
 
 WEB_DIRECTORY = "./js"
 
+TUBE_COLORS = ["红色", "绿色", "蓝色", "琥珀", "紫色", "青色", "白色"]
+
 
 class NixieTimer:
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {}}
+        return {
+            "required": {
+                "tube_color": (TUBE_COLORS, {"default": "红色"}),
+            }
+        }
 
     RETURN_TYPES = ()
     FUNCTION = "noop"
     CATEGORY = "utils"
 
-    def noop(self):
+    def noop(self, tube_color):
         return ()
 
 

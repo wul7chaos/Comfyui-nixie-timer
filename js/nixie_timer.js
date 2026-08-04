@@ -1,19 +1,25 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
-// ===== 辉光管样式(节点内嵌版)=====
+// ===== 辉光管样式(7 色主题, CSS 变量)=====
 const style = document.createElement("style");
 style.textContent = `
-.nixie-node-body{background:linear-gradient(180deg,rgba(26,20,14,.95),rgba(11,8,5,.95));border:2px solid #4a3520;border-radius:8px;padding:6px 8px 7px;box-shadow:inset 0 0 16px rgba(255,120,0,.08);box-sizing:border-box;pointer-events:auto;overflow:hidden}
+.nixie-node-body{--nc:#ff7a1a;--ng1:#ff4d00;--ng2:#e63a00;--nb:#331407;--nborder:#4a3520;--nlabel:#c98a4a;--nshadow:rgba(255,110,0,.18);background:linear-gradient(180deg,rgba(26,20,14,.95),rgba(11,8,5,.95));border:2px solid var(--nborder);border-radius:8px;padding:6px 8px 7px;box-shadow:inset 0 0 16px var(--nshadow);box-sizing:border-box;pointer-events:auto;overflow:hidden}
+.nixie-node-body[data-theme="green"]{--nc:#52ff6e;--ng1:#1bff48;--ng2:#00d13a;--nb:#0d3314;--nborder:#1e4a2c;--nlabel:#5ec98a;--nshadow:rgba(80,255,120,.18)}
+.nixie-node-body[data-theme="blue"]{--nc:#4da6ff;--ng1:#1a7bff;--ng2:#0059e6;--nb:#0d1f33;--nborder:#1e3a4a;--nlabel:#5ea9c9;--nshadow:rgba(80,160,255,.18)}
+.nixie-node-body[data-theme="amber"]{--nc:#ffb52e;--ng1:#ff9200;--ng2:#e66f00;--nb:#33240d;--nborder:#4a3a1e;--nlabel:#c9a75e;--nshadow:rgba(255,170,60,.18)}
+.nixie-node-body[data-theme="purple"]{--nc:#c77dff;--ng1:#a44dff;--ng2:#7a1ae6;--nb:#251233;--nborder:#3a1e4a;--nlabel:#a56ec9;--nshadow:rgba(180,110,255,.18)}
+.nixie-node-body[data-theme="cyan"]{--nc:#3affd4;--ng1:#00e6b0;--ng2:#00b38a;--nb:#0d332b;--nborder:#1e4a40;--nlabel:#5ec9b4;--nshadow:rgba(60,255,210,.18)}
+.nixie-node-body[data-theme="white"]{--nc:#f2f2f2;--ng1:#cfcfff;--ng2:#9f9fe6;--nb:#1a1a26;--nborder:#33334a;--nlabel:#9a9ac9;--nshadow:rgba(200,200,255,.18)}
 .nixie-row{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap}
 .nixie-clock-row{margin-bottom:5px}
-.nixie-label{color:#c98a4a;font-size:8px;letter-spacing:2px;text-align:center;margin:1px 0 4px;text-transform:uppercase;font-family:"Consolas","Courier New",monospace}
-.nixie-tube{position:relative;background:radial-gradient(circle at 50% 28%,#331407 0%,#170803 55%,#0a0402 100%);border-radius:4px;padding:2px 3px 3px;min-width:1.02em;text-align:center;color:#ff7a1a;font-weight:700;line-height:1;font-family:"Consolas","Courier New",monospace;text-shadow:0 0 5px #ff7a1a,0 0 11px #ff4d00,0 0 22px #e63a00;box-shadow:inset 0 0 8px rgba(255,110,0,.18)}
+.nixie-label{color:var(--nlabel);font-size:8px;letter-spacing:2px;text-align:center;margin:1px 0 4px;text-transform:uppercase;font-family:"Consolas","Courier New",monospace}
+.nixie-tube{position:relative;background:radial-gradient(circle at 50% 28%,var(--nb) 0%,#170803 55%,#0a0402 100%);border-radius:4px;padding:2px 3px 3px;min-width:1.02em;text-align:center;color:var(--nc);font-weight:700;line-height:1;font-family:"Consolas","Courier New",monospace;text-shadow:0 0 5px var(--nc),0 0 11px var(--ng1),0 0 22px var(--ng2);box-shadow:inset 0 0 8px var(--nshadow)}
 .nixie-tube::before{content:"";position:absolute;left:12%;right:12%;top:0;height:2px;background:rgba(120,60,20,.5);border-radius:2px}
 .nixie-tube::after{content:"";position:absolute;left:18%;right:18%;bottom:-1px;height:2px;background:repeating-linear-gradient(90deg,rgba(140,80,30,.6) 0 2px,transparent 2px 4px)}
 .nixie-tube.clock{font-size:13px;padding:2px 3px 3px}
 .nixie-tube.timer{font-size:21px;min-width:1.1em;padding:3px 4px 4px}
-.nixie-sep{color:#ff7a1a;font-weight:700;font-family:"Consolas","Courier New",monospace;text-shadow:0 0 6px #ff7a1a,0 0 12px #ff4d00;padding:0 1px;animation:nixie-blink 1s steps(1) infinite}
+.nixie-sep{color:var(--nc);font-weight:700;font-family:"Consolas","Courier New",monospace;text-shadow:0 0 6px var(--nc),0 0 12px var(--ng1);padding:0 1px;animation:nixie-blink 1s steps(1) infinite}
 .nixie-sep.clock{font-size:13px}
 .nixie-sep.timer{font-size:17px}
 .nixie-sep.off{animation:none;opacity:.35}
@@ -27,6 +33,16 @@ document.head.appendChild(style);
 const BASE_W = 320;
 const BASE_H = 104;
 const TITLE_H = 34;
+
+// ===== 颜色选项 -> 主题 key =====
+const THEME_MAP = {
+  "红色": "red", "绿色": "green", "蓝色": "blue", "琥珀": "amber",
+  "紫色": "purple", "青色": "cyan", "白色": "white",
+};
+
+function applyTheme(parts, label) {
+  parts.panelEl.dataset.theme = THEME_MAP[label] || "red";
+}
 
 // ===== 辉光管渲染 =====
 function makeTubes(text, cls) {
@@ -137,6 +153,7 @@ function buildPanel() {
   const panel = document.createElement("div");
   panel.className = "nixie-node-body";
   panel.id = "nixie-timer";
+  panel.dataset.theme = "red";
   panel.innerHTML = `
     <div class="nixie-label" data-i18n="clock"></div>
     <div class="nixie-row nixie-clock-row"></div>
@@ -190,6 +207,14 @@ app.registerExtension({
       instances.add(parts);
       applyLang(); // 新节点立即按当前语言填充文案
 
+      // 颜色选择联动
+      const colorWidget = this.widgets?.find((w) => w.name === "tube_color");
+      if (colorWidget) {
+        this.tubeColorWidget = colorWidget;
+        colorWidget.callback = () => applyTheme(parts, colorWidget.value);
+        applyTheme(parts, colorWidget.value);
+      }
+
       // ---- 自动等比缩放:监听容器尺寸,transform scale 面板 ----
       // 注意:宽度必须以节点自身 size[0] 为准(容器 clientWidth = 节点宽-边框,
       // 若用容器宽会导致每轮-2px 的递减循环,节点越缩越小)
@@ -229,6 +254,14 @@ app.registerExtension({
       // 初始尺寸
       this.size = [BASE_W, TITLE_H + BASE_H];
       this.setSize(this.size);
+
+      // workflow 加载/复制后重新应用主题
+      const onConfigure = nodeType.prototype.onConfigure;
+      nodeType.prototype.onConfigure = function (...a) {
+        const r = onConfigure?.apply(this, a);
+        if (this.tubeColorWidget) applyTheme(parts, this.tubeColorWidget.value);
+        return r;
+      };
 
       // 节点删除时清理
       const onRemoved = this.onRemoved;
