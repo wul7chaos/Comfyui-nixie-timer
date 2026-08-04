@@ -12,5 +12,5 @@ classifiers = [
 Repository = "https://github.com/wul7chaos/Comfyui-nixie-timer"
 
 [tool.comfy]
-PublisherId = "wul7chaos"
+PublisherId = "vvling"
 DisplayName = "ComfyUI Nixie Timer"
