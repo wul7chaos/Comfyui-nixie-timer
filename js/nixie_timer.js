@@ -76,7 +76,6 @@ function stopTimer() {
 }
 
 function tick() {
-  applyLang(); // 跟随 ComfyUI 语言设置(变化时更新文案)
   const now = new Date();
   const p = (n) => String(n).padStart(2, "0");
   const clockText = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}-` +
@@ -165,6 +164,12 @@ app.registerExtension({
     });
     api.addEventListener("execution_error", () => stopTimer());
 
+    // 语言:初始读取一次 + 监听设置变化事件(不轮询)
+    try {
+      app.ui.settings?.addEventListener?.("settingsChanged", () => applyLang());
+    } catch {}
+    applyLang();
+
     setInterval(tick, 100);
     tick();
   },
@@ -183,6 +188,7 @@ app.registerExtension({
       widget.computeSize = () => [this.size?.[0] ?? BASE_W, BASE_H];
       this.nixieInst = parts;
       instances.add(parts);
+      applyLang(); // 新节点立即按当前语言填充文案
 
       // ---- 自动等比缩放:监听容器尺寸,transform scale 面板 ----
       // 注意:宽度必须以节点自身 size[0] 为准(容器 clientWidth = 节点宽-边框,
